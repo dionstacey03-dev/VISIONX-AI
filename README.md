@@ -35,6 +35,10 @@ CHROMIUM_PATH=/usr/bin/chromium npm run test:browser
 
 The browser test expects the development server on port 5173 (override with `APP_URL`). It checks the UI, image upload, model failure recovery, and camera permission handling. With model weights present, it additionally identifies people in a test photograph, verifies bounding boxes, and runs actual inference on a synthetic camera feed. Set `REQUIRE_MODEL=1` to fail rather than skip model checks when weights are absent. A physical camera and a real-world scene remain necessary to assess recognition accuracy on your target device.
 
+## Session intelligence
+
+During each active session, VISIONX assigns lightweight tracking IDs to objects across adjacent frames using bounding-box overlap. The insights panel reports current tracks, cumulative object observations, unique classes, and a bounded recent-frame history. Tracking and analytics are held in page memory only; they are not uploaded or persisted between visits. IDs are session-local and are not identity recognition.
+
 ## Scope
 
 The pretrained COCO model detects 80 common classes, including people, vehicles, animals, furniture, and household objects. It does not identify every object, individual people, text, or custom product brands. Confidence scores are model estimates, not guarantees. Inference speed depends on device hardware and scene complexity; WebGL is preferred with a CPU fallback. Tabs pause inference while hidden. This is a first development version, not a safety-critical recognition system.
