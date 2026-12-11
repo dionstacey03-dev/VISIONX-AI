@@ -17,6 +17,15 @@ export function createVisionSession() {
   return { nextId: 1, frames: 0, objectsSeen: 0, totals: new Map(), tracks: [], history: [] };
 }
 
+export function getVisionSessionInsights(session) {
+  return {
+    tracked: [...session.tracks], frames: session.frames, objectsSeen: session.objectsSeen,
+    uniqueClasses: session.totals.size,
+    totals: [...session.totals].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count),
+    history: [...session.history],
+  };
+}
+
 export function updateVisionSession(session, predictions, timestamp = Date.now()) {
   const available = new Set(session.tracks.map((track) => track.id));
   const tracked = predictions.map((prediction) => {
@@ -52,15 +61,7 @@ export function updateVisionSession(session, predictions, timestamp = Date.now()
   session.history.push({ timestamp, counts, total: tracked.length });
   if (session.history.length > HISTORY_LIMIT) session.history.shift();
 
-  return {
-    tracked,
-    frames: session.frames,
-    objectsSeen: session.objectsSeen,
-    uniqueClasses: session.totals.size,
-    totals: [...session.totals].map(([label, count]) => ({ label, count }))
-      .sort((a, b) => b.count - a.count),
-    history: [...session.history],
-  };
+  return getVisionSessionInsights(session);
 }
 
 export function resetVisionSession() {

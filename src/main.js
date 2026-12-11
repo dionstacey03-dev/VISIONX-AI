@@ -1,5 +1,5 @@
 import { visibleDetections, summarize } from './detections.js';
-import { createVisionSession, updateVisionSession, resetVisionSession } from './vision-intelligence.js';
+import { createVisionSession, getVisionSessionInsights, updateVisionSession, resetVisionSession } from './vision-intelligence.js';
 import './style.css';
 
 document.querySelector('#app').innerHTML = `
@@ -74,7 +74,7 @@ let currentSource;
 let photoUrl;
 let lastPredictions = [];
 let visionSession = createVisionSession();
-let sessionInsights = updateVisionSession(visionSession, []);
+let sessionInsights = getVisionSessionInsights(visionSession);
 let busy = false;
 const inferenceCanvas = document.createElement('canvas');
 const inferenceContext = inferenceCanvas.getContext('2d');
@@ -423,7 +423,7 @@ $('#retry').addEventListener('click', async () => {
 $('#threshold').addEventListener('input', () => { $('#threshold-value').value = `${$('#threshold').value}%`; render(); });
 $('#reset-session').addEventListener('click', () => {
   visionSession = resetVisionSession();
-  sessionInsights = updateVisionSession(visionSession, []);
+  sessionInsights = getVisionSessionInsights(visionSession);
   renderInsights();
   message('Session analytics and tracking history reset.');
 });
