@@ -40,3 +40,31 @@ test('bounds recent detection history to prevent unbounded session growth', () =
   assert.equal(result.history.length, 12);
   assert.equal(result.history[0].timestamp, 9);
 });
+
+
+test('matches the best set of tracks independently of prediction ordering', () => {
+  const session = createVisionSession();
+  const first = updateVisionSession(session, [
+    { class: 'person', score: 0.9, bbox: [0, 0, 100, 100] },
+    { class: 'person', score: 0.9, bbox: [10, 0, 100, 100] },
+  ]);
+  const firstId = first.tracked[0].id;
+  const secondId = first.tracked[1].id;
+
+  const next = updateVisionSession(session, [
+    { class: 'person', score: 0.9, bbox: [4, 0, 100, 100] },
+    { class: 'person', score: 0.9, bbox: [-2, 0, 100, 100] },
+  ]);
+
+  assert.equal(next.tracked[0].id, secondId);
+  assert.equal(next.tracked[1].id, firstId);
+});
+
+test('does not revive a track after an empty intervening frame', () => {
+  const session = createVisionSession();
+  const first = updateVisionSession(session, [person(10)]);
+  updateVisionSession(session, []);
+  const returned = updateVisionSession(session, [person(10)]);
+
+  assert.notEqual(returned.tracked[0].id, first.tracked[0].id);
+});
