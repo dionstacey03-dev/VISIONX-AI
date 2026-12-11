@@ -1,4 +1,5 @@
 import { visibleDetections, summarize } from './detections.js';
+import { createVisionSession, updateVisionSession, resetVisionSession } from './vision-intelligence.js';
 import './style.css';
 
 document.querySelector('#app').innerHTML = `
@@ -44,6 +45,14 @@ document.querySelector('#app').innerHTML = `
           <p class="section-note setting-hint">Fast uses up to 480 pixels; Accurate uses up to 960. Both use the same model.</p>
           <div class="metric-grid single-metric"><div class="metric"><small>DETECTION FRAME RATE</small><strong id="fps">—</strong></div><div class="metric"><small>MODEL CLASSES</small><strong>80</strong></div></div>
         </section>
+        <section class="settings-panel intelligence-panel" aria-live="polite">
+          <div class="section-heading compact-heading"><div><p class="eyebrow">INTELLIGENCE / 04</p><h2>Session insights<span>.</span></h2></div><span class="settings-glyph">⌁</span></div>
+          <div class="metric-grid intelligence-metrics"><div class="metric"><small>FRAMES ANALYZED</small><strong id="session-frames">0</strong></div><div class="metric"><small>OBJECT OBSERVATIONS</small><strong id="session-objects">0</strong></div><div class="metric"><small>TRACKED NOW</small><strong id="session-tracked">0</strong></div><div class="metric"><small>UNIQUE CLASSES</small><strong id="session-classes">0</strong></div></div>
+          <p class="insight-subheading">LIVE OBJECT TRACKING</p><div id="tracked-objects" class="insight-list"><p class="insight-empty">Objects will receive tracking IDs during analysis.</p></div>
+          <p class="insight-subheading">SESSION DETECTION TOTALS</p><div id="session-totals" class="insight-list"><p class="insight-empty">No observations recorded yet.</p></div>
+          <p class="insight-subheading">RECENT FRAME HISTORY</p><div id="session-history" class="insight-list"><p class="insight-empty">Recent analysis frames will appear here.</p></div>
+          <button id="reset-session" class="text-button reset-session" type="button">Reset session analytics</button>
+        </section>
         <div class="tip"><span class="tip-icon">✳</span><p><strong>Pro tip</strong><br />Good lighting and a steady frame help the model identify objects more accurately.</p></div>
       </aside>
     </section>
@@ -64,6 +73,8 @@ let generation = 0;
 let currentSource;
 let photoUrl;
 let lastPredictions = [];
+let visionSession = createVisionSession();
+let sessionInsights = updateVisionSession(visionSession, []);
 let busy = false;
 const inferenceCanvas = document.createElement('canvas');
 const inferenceContext = inferenceCanvas.getContext('2d');
@@ -155,6 +166,38 @@ function showSource(source) {
   $('#source-label').textContent = source === video ? 'LIVE VIEW' : 'IMAGE VIEW';
 }
 
+function renderInsights() {
+  $('#session-frames').textContent = sessionInsights.frames;
+  $('#session-objects').textContent = sessionInsights.objectsSeen;
+  $('#session-tracked').textContent = sessionInsights.tracked.length;
+  $('#session-classes').textContent = sessionInsights.uniqueClasses;
+  const tracked = $('#tracked-objects');
+  tracked.replaceChildren();
+  if (!sessionInsights.tracked.length) tracked.innerHTML = '<p class="insight-empty">No objects in the current frame.</p>';
+  for (const item of sessionInsights.tracked) {
+    const row = document.createElement('div'); row.className = 'insight-row';
+    const name = document.createElement('strong'); name.textContent = item.class;
+    const meta = document.createElement('span'); meta.textContent = `#${item.id} · ${Math.round(item.score * 100)}%`;
+    row.append(name, meta); tracked.append(row);
+  }
+  const totals = $('#session-totals'); totals.replaceChildren();
+  if (!sessionInsights.totals.length) totals.innerHTML = '<p class="insight-empty">No observations recorded yet.</p>';
+  for (const item of sessionInsights.totals.slice(0, 8)) {
+    const row = document.createElement('div'); row.className = 'insight-row';
+    const name = document.createElement('strong'); name.textContent = item.label;
+    const count = document.createElement('span'); count.textContent = `${item.count} observations`;
+    row.append(name, count); totals.append(row);
+  }
+  const history = $('#session-history'); history.replaceChildren();
+  if (!sessionInsights.history.length) history.innerHTML = '<p class="insight-empty">Recent analysis frames will appear here.</p>';
+  for (const frame of [...sessionInsights.history].reverse().slice(0, 5)) {
+    const row = document.createElement('div'); row.className = 'insight-row';
+    const name = document.createElement('strong'); name.textContent = new Date(frame.timestamp).toLocaleTimeString();
+    const count = document.createElement('span'); count.textContent = `${frame.total} objects`;
+    row.append(name, count); history.append(row);
+  }
+}
+
 function render() {
   if (!currentSource) return;
   const width = currentSource === video ? (video.videoWidth || canvas.width) : photo.naturalWidth;
@@ -182,6 +225,7 @@ function render() {
     context.fillText(label, labelX + 8 * scale, labelY + 19 * scale);
   }
   $('#count').textContent = predictions.length;
+  renderInsights();
   const results = $('#results');
   results.replaceChildren();
   if (!predictions.length) {
@@ -227,6 +271,7 @@ function infer(source, token) {
     resultFrame.getContext('2d').drawImage(inferenceCanvas, 0, 0);
     // Inference dimensions are independent of the image's CSS display size.
     lastPredictions = predictions.map((prediction) => ({ ...prediction, bbox: prediction.bbox.map((value, index) => value * (index % 2 === 0 ? width / inferenceCanvas.width : height / inferenceCanvas.height)) }));
+    sessionInsights = updateVisionSession(visionSession, lastPredictions);
     $('#latency').textContent = `${Math.round(performance.now() - start)} ms`;
     render();
     $('#capture').disabled = busy;
@@ -376,11 +421,20 @@ $('#retry').addEventListener('click', async () => {
 });
 
 $('#threshold').addEventListener('input', () => { $('#threshold-value').value = `${$('#threshold').value}%`; render(); });
+$('#reset-session').addEventListener('click', () => {
+  visionSession = resetVisionSession();
+  sessionInsights = updateVisionSession(visionSession, []);
+  renderInsights();
+  message('Session analytics and tracking history reset.');
+});
 $('#clear').addEventListener('click', () => {
   if (busy) return;
   stopCamera();
   currentSource = undefined;
   lastPredictions = [];
+  visionSession = resetVisionSession();
+  sessionInsights = updateVisionSession(visionSession, []);
+  renderInsights();
   resultFrame.width = 0;
   $('#capture').disabled = true;
   video.hidden = photo.hidden = canvas.hidden = true;
