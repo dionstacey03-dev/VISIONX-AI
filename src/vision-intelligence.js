@@ -31,7 +31,7 @@ export function updateVisionSession(session, predictions, timestamp = Date.now()
   // Per-detection greedy matching can consume a track that is a much better
   // match for a later detection, making IDs depend on model output ordering.
   const candidates = [];
-  for ( (let predictionIndex = 0; predictionIndex < predictions.length; predictionIndex += 1) {
+  for (let predictionIndex = 0; predictionIndex < predictions.length; predictionIndex += 1) {
     const prediction = predictions[predictionIndex];
     for (let trackIndex = 0; trackIndex < session.tracks.length; trackIndex += 1) {
       const previous = session.tracks[trackIndex];
