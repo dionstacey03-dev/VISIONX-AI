@@ -433,7 +433,7 @@ $('#clear').addEventListener('click', () => {
   currentSource = undefined;
   lastPredictions = [];
   visionSession = resetVisionSession();
-  sessionInsights = updateVisionSession(visionSession, []);
+  sessionInsights = getVisionSessionInsights(visionSession);
   renderInsights();
   resultFrame.width = 0;
   $('#capture').disabled = true;
