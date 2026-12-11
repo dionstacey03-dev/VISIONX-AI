@@ -27,23 +27,36 @@ export function getVisionSessionInsights(session) {
 }
 
 export function updateVisionSession(session, predictions, timestamp = Date.now()) {
-  const available = new Set(session.tracks.map((track) => track.id));
-  const tracked = predictions.map((prediction) => {
-    let best;
-    let bestOverlap = MATCH_IOU;
-    for (const previous of session.tracks) {
-      if (!available.has(previous.id) || previous.class !== prediction.class) continue;
+  // Resolve the strongest overlaps across the whole frame before assigning IDs.
+  // Per-detection greedy matching can consume a track that is a much better
+  // match for a later detection, making IDs depend on model output ordering.
+  const candidates = [];
+  for ( (let predictionIndex = 0; predictionIndex < predictions.length; predictionIndex += 1) {
+    const prediction = predictions[predictionIndex];
+    for (let trackIndex = 0; trackIndex < session.tracks.length; trackIndex += 1) {
+      const previous = session.tracks[trackIndex];
+      if (previous.class !== prediction.class) continue;
       const overlap = intersectionOverUnion(previous.bbox, prediction.bbox);
-      if (overlap > bestOverlap) {
-        best = previous;
-        bestOverlap = overlap;
-      }
+      if (overlap > MATCH_IOU) candidates.push({ predictionIndex, trackIndex, overlap });
     }
-    if (best) {
-      available.delete(best.id);
-      return { ...prediction, id: best.id };
-    }
-    return { ...prediction, id: session.nextId++ };
+  }
+  candidates.sort((a, b) => b.overlap - a.overlap
+    || a.trackIndex - b.trackIndex
+    || a.predictionIndex - b.predictionIndex);
+
+  const matchedPredictions = new Set();
+  const matchedTracks = new Set();
+  const matches = new Map();
+  for (const candidate of candidates) {
+    if (matchedPredictions.has(candidate.predictionIndex) || matchedTracks.has(candidate.trackIndex)) continue;
+    matchedPredictions.add(candidate.predictionIndex);
+    matchedTracks.add(candidate.trackIndex);
+    matches.set(candidate.predictionIndex, session.tracks[candidate.trackIndex]);
+  }
+
+  const tracked = predictions.map((prediction, index) => {
+    const previous = matches.get(index);
+    return { ...prediction, id: previous ? previous.id : session.nextId++ };
   });
 
   session.frames += 1;
